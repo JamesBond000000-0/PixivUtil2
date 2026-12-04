@@ -1520,7 +1520,9 @@ d  - Manage database''')
     parser.add_option('--image_proxy', '--imageproxy',
                       dest='image_proxy',
                       default=None,
-                      help='Reverse proxy for i.pximg.net image downloads, e.g. https://i.pixiv.re. Overrides [Network] imageProxy in config.ini.')
+                      help='Reverse proxy for i.pximg.net image downloads, e.g. https://i.pixiv.re. '
+                           'A comma-separated fallback list is allowed, e.g. '
+                           '"https://i.pixiv.re,https://pximg.perennialte.ch". Overrides [Network] imageProxy.')
     parser.add_option('--no_login', '--no-login', '--anonymous',
                       dest='no_login',
                       default=False,

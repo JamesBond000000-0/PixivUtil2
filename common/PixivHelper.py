@@ -819,6 +819,54 @@ def apply_image_proxy(url, config=None, proxy_url=None):
     return urllib.parse.urlunsplit((proxy.scheme, proxy.netloc, path, parsed.query, parsed.fragment))
 
 
+def split_image_proxies(value):
+    """Split a comma-separated image proxy setting into individual URLs."""
+    if not value:
+        return []
+    if isinstance(value, (list, tuple)):
+        candidates = value
+    else:
+        candidates = str(value).split(",")
+    return [str(candidate).strip() for candidate in candidates if str(candidate).strip()]
+
+
+def apply_image_proxies(url, config=None, proxy_url=None):
+    """Return the image URL for each configured proxy, in fallback order.
+
+    ``imageProxy`` may contain multiple comma-separated proxies, for example
+    ``https://i.pixiv.re,https://pximg.perennialte.ch``.  The original URL is
+    returned as a single-item list when no proxy applies.
+    """
+    if proxy_url is None:
+        proxy_url = getattr(config, "imageProxy", "") if config is not None else ""
+    proxies = split_image_proxies(proxy_url)
+    if not proxies:
+        return [url]
+
+    result = []
+    for proxy in proxies:
+        candidate = apply_image_proxy(url, config, proxy_url=proxy)
+        if candidate not in result:
+            result.append(candidate)
+    return result
+
+
+def is_error_page_content_type(content_type):
+    """True when a download response is text/HTML/JSON rather than binary data.
+
+    Public image proxies sometimes answer with an HTML error or challenge page.
+    Saving that page as ``.jpg`` causes a decode error later, so callers use
+    this to reject the response and try the next proxy.
+    """
+    if not content_type:
+        return False
+    content_type = content_type.split(";", 1)[0].strip().lower()
+    return (content_type.startswith("text/") or
+            "html" in content_type or
+            "json" in content_type or
+            "xml" in content_type)
+
+
 def create_custom_request(url, config, referer='https://www.pixiv.net', head=False):
     if config.useProxy:
         proxy = urllib.request.ProxyHandler(config.proxy)

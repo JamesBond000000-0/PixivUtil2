@@ -36,8 +36,14 @@ def download_image(caller,
     db: PixivDBManager = caller.__dbManager__
     config: PixivConfig = caller.__config__
 
-    # Optional reverse proxy for i.pximg.net, e.g. https://i.pixiv.re
-    url = PixivHelper.apply_image_proxy(url, config)
+    # Verify proxy downloads as well: a broken proxy can return a complete
+    # HTML error page with HTTP 200, which would otherwise be saved as an image.
+    verify_download = getattr(config, "verifyImage", False) or bool(getattr(config, "imageProxy", ""))
+
+    # Optional reverse proxy for i.pximg.net, e.g. https://i.pixiv.re.
+    # Multiple proxies can be configured as a comma-separated fallback list.
+    proxy_urls = PixivHelper.apply_image_proxies(url, config)
+    url = proxy_urls[0]
 
     if notifier is None:
         notifier = PixivHelper.dummy_notifier
@@ -64,6 +70,8 @@ def download_image(caller,
         filename_save = filename.encode('utf-8')  # For file operations, force the usage of a utf-8 encode filename
 
     while retry_count <= max_retry:
+        # Rotate through the configured image proxies on every retry.
+        url = proxy_urls[retry_count % len(proxy_urls)]
         res = None
         req = None
         try:
@@ -219,7 +227,7 @@ def download_image(caller,
                         continue
                     return (PixivConstant.DOWNLOAD_FAILED_OTHER, filename_save)
 
-                elif config.verifyImage and filename_save.endswith((".jpg", ".png", ".gif")) and is_exists:
+                elif verify_download and filename_save.endswith((".jpg", ".png", ".gif")) and is_exists:
                     fp = None
                     try:
                         from PIL import Image, ImageFile
@@ -236,7 +244,7 @@ def download_image(caller,
                         PixivHelper.print_and_log('info', ' Image invalid, deleting...')
                         os.remove(filename_save)
                         raise
-                elif config.verifyImage and filename_save.endswith((".ugoira", ".zip")):
+                elif verify_download and filename_save.endswith((".ugoira", ".zip")):
                     fp = None
                     try:
                         import zipfile
@@ -343,6 +351,19 @@ def perform_download(url, file_size, filename, overwrite, config, referer=None, 
     req = PixivHelper.create_custom_request(url, config, referer)
     br = PixivBrowserFactory.getBrowser(config=config)
     res = br.open_novisit(req)
+
+    # An image proxy that is rate-limited or behind a challenge page may answer
+    # with HTTP 200 and an HTML/text body.  Do not save that as an image.
+    content_type = ""
+    try:
+        content_type = res.info().get("Content-Type", "")
+    except BaseException:
+        pass
+    if PixivHelper.is_error_page_content_type(content_type):
+        res.close()
+        raise PixivException(f"Image proxy returned {content_type} instead of an image: {url}",
+                             errorCode=PixivException.DOWNLOAD_FAILED_NETWORK)
+
     if file_size < 0:  # final check before download for download progress bar.
         try:
             content_length = res.info()['Content-Length']

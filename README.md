@@ -115,9 +115,13 @@ route image downloads through a reverse proxy such as
 # one-off
 python PixivUtil2.py -s 2 123456789 --image_proxy https://i.pixiv.re -x
 
+# try several proxies in order if the first one fails
+python PixivUtil2.py -s 20 --jf bookmarks.json \
+  --image_proxy "https://i.pixiv.re,https://pximg.perennialte.ch,https://i.yuki.sh" -x
+
 # or in config.ini
 [Network]
-imageProxy = https://i.pixiv.re
+imageProxy = https://i.pixiv.re,https://pximg.perennialte.ch,https://i.yuki.sh
 ```
 
 Only URLs on `i.pximg.net` (artworks, ugoira archives, avatars) are rewritten
@@ -125,8 +129,17 @@ to the proxy; pixiv API requests and other hosts (`www.pixiv.net`,
 `s.pximg.net`, `pixiv.pximg.net`, ...) are requested directly. Leave
 `imageProxy` empty to download from pixiv directly.
 
+Multiple proxies can be supplied as a comma-separated list. They are tried in
+order on retries, so an expired/blocked proxy does not abort the whole download.
+Responses with `text/html`, JSON or XML content types are rejected and retried
+instead of being saved as corrupt image files. When a proxy is configured,
+downloaded images are verified automatically (equivalent to `verifyImage`), so a
+bad proxy response cannot leave a file that later fails to decode.
+
 A list of public proxies tested with PixivFE is available at
-https://pixivfe-docs.pages.dev/public-image-proxies/
+https://pixivfe-docs.pages.dev/public-image-proxies/ (for example
+`https://pximg.perennialte.ch`, `https://i.yuki.sh`, `https://i.suimoe.com`).
+Public proxies are operated by third parties; pick one you trust.
 
 # Anonymous mode (no pixiv account)
 
@@ -426,6 +439,8 @@ Please refer run with `--help` for latest information.
   --image_proxy=IMAGE_PROXY, --imageproxy=IMAGE_PROXY
                         Reverse proxy for i.pximg.net image downloads.
                         Example: --image_proxy https://i.pixiv.re
+                        Comma-separated fallbacks are allowed, e.g.
+                        "https://i.pixiv.re,https://pximg.perennialte.ch".
                         Overrides [Network] imageProxy in config.ini.
   --no_login, --no-login, --anonymous
                         Continue without a pixiv login (anonymous mode).
@@ -613,9 +628,11 @@ Please refer run with `--help` for latest information.
 - imageProxy
 
   Optional reverse proxy for `i.pximg.net`, for example `https://i.pixiv.re`.
-  Only image URLs on `i.pximg.net` are rewritten; pixiv API requests and other
-  hosts (`www.pixiv.net`, `s.pximg.net`, `pixiv.pximg.net`, ...) are requested
-  directly. Leave empty to download from pixiv directly.
+  A comma-separated list (for example
+  `https://i.pixiv.re,https://pximg.perennialte.ch`) is tried in order on
+  retries. Only image URLs on `i.pximg.net` are rewritten; pixiv API requests
+  and other hosts (`www.pixiv.net`, `s.pximg.net`, `pixiv.pximg.net`, ...) are
+  requested directly. Leave empty to download from pixiv directly.
   See https://pixivfe-docs.pages.dev/public-image-proxies/ for public proxies.
 
 ## [Debug]
