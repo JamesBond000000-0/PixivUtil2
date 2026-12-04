@@ -23,7 +23,7 @@ def process_novel(caller,
     if db_result is not None and not config.overwrite and not config.checkLastModified and not config.alwaysCheckFileSize:
         save_name = db_result[2]  # save_name
         PixivHelper.print_and_log('warn', f"Novel already downloaded : {save_name}")
-        return
+        return PixivConstant.PIXIVUTIL_SKIP_DUPLICATE_NO_WAIT
 
     novel = caller.__br__.getNovelPage(novel_id)
     PixivHelper.print_and_log(None, f"Title : {novel.imageTitle}")
@@ -58,7 +58,7 @@ def process_novel(caller,
             remote_timestamp = time.mktime(novel.worksDateDateTime.timetuple())
             if local_timestamp == remote_timestamp:
                 PixivHelper.print_and_log('warn', f"\rLocal file timestamp match with remote: {filename} => {novel.worksDateDateTime}")
-                return
+                return PixivConstant.PIXIVUTIL_SKIP_DUPLICATE_NO_WAIT
         if config.alwaysCheckFileSize:
             temp_filename = filename + ".!tmp"
             novel.write_content(temp_filename)
@@ -79,6 +79,7 @@ def process_novel(caller,
     caller.__dbManager__.insertNovelPost(novel, filename)
 
     print()
+    return PixivConstant.PIXIVUTIL_OK
 
 
 def process_novel_series(caller,

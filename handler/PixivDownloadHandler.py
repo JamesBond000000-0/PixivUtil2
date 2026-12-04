@@ -36,6 +36,9 @@ def download_image(caller,
     db: PixivDBManager = caller.__dbManager__
     config: PixivConfig = caller.__config__
 
+    # Optional reverse proxy for i.pximg.net, e.g. https://i.pixiv.re
+    url = PixivHelper.apply_image_proxy(url, config)
+
     if notifier is None:
         notifier = PixivHelper.dummy_notifier
 
@@ -378,7 +381,7 @@ def get_remote_filesize(url, referer, config, notifier=None):
     except mechanize.HTTPError as e:
         # fix Issue #503
         # handle http errors explicit by code
-        if int(e.code) in (404, 500):
+        if int(e.code) in (403, 404, 405, 500, 501):
             PixivHelper.print_and_log('info', "\rNo file size information!")
         else:
             raise

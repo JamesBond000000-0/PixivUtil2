@@ -3,6 +3,7 @@
 import datetime
 import gc
 import getpass
+import glob
 import os
 import platform
 import re
@@ -21,6 +22,7 @@ import common.PixivHelper as PixivHelper
 import handler.PixivArtistHandler as PixivArtistHandler
 import handler.PixivBatchHandler as PixivBatchHandler
 import handler.PixivBookmarkHandler as PixivBookmarkHandler
+import handler.PixivBookmarkJSONHandler as PixivBookmarkJSONHandler
 import handler.PixivFanboxHandler as PixivFanboxHandler
 import handler.PixivImageHandler as PixivImageHandler
 import handler.PixivListHandler as PixivListHandler
@@ -148,6 +150,23 @@ def get_list_file_from_options(options, default_list_file):
     return list_file_name
 
 
+def _resolve_bookmark_json_path(path):
+    """Resolve a user supplied bookmark JSON path against the download directory."""
+    path = str(path).strip().strip('"').strip("'")
+    path = os.path.expanduser(path)
+    if path == "":
+        return path
+    if os.path.isabs(path) or os.path.exists(path):
+        return path
+    if glob.has_magic(path):
+        if glob.glob(path):
+            return path
+        candidate = os.path.abspath(__config__.downloadListDirectory + os.sep + path)
+        return candidate if glob.glob(candidate) else path
+    candidate = os.path.abspath(__config__.downloadListDirectory + os.sep + path)
+    return candidate if os.path.exists(candidate) else os.path.abspath(path)
+
+
 def menu():
     PADDING = 60
     set_console_title()
@@ -172,6 +191,7 @@ def menu():
     print(' 17. Download by Rank R-18')
     print(' 18. Download by New Illusts')
     print(' 19. Download by Unlisted image_id')
+    print(' 20. Download from PixivBatchDownloader bookmark JSON')
     print(' m1. Metadata by member_id')
     print(' m2. Metadata by image_id')
     print(' m3. Metadata by manga series id')
@@ -863,6 +883,48 @@ def menu_download_by_unlisted_image_id(opisvalid, args, options):
                                             is_unlisted=True)
 
 
+def menu_download_from_bookmark_json(opisvalid, args, options):
+    __log__.info('PixivBatchDownloader bookmark JSON mode (20).')
+    json_files = []
+    bookmark_tags = None
+    include_novels = True
+
+    if opisvalid:
+        if options.json_file:
+            json_files.append(options.json_file)
+        elif options.list_file:
+            # Allow -f/--list_file as a convenient alias.
+            json_files.append(options.list_file)
+        json_files.extend(args)
+        if options.bookmark_tag:
+            bookmark_tags = [tag.strip() for tag in options.bookmark_tag.split(',') if tag.strip()]
+        include_novels = not options.skip_novels
+    else:
+        path = input('Bookmark JSON file, directory, or wildcard: ').rstrip("\r")
+        if len(path) == 0:
+            PixivHelper.print_and_log("error", "No bookmark JSON file given, aborting.")
+            return
+        json_files.append(path)
+
+        tags = input('Only works with bookmark tag(s) [comma separated, empty for all]: ').rstrip("\r")
+        if len(tags) > 0:
+            bookmark_tags = [tag.strip() for tag in tags.split(',') if tag.strip()]
+
+        skip_novels = input('Skip novels [y/n, default is no]? ').rstrip("\r") or 'n'
+        include_novels = skip_novels.lower() != 'y'
+
+    json_files = [_resolve_bookmark_json_path(path) for path in json_files if str(path).strip() != ""]
+    if len(json_files) == 0:
+        PixivHelper.print_and_log("error", "No bookmark JSON file given, aborting.")
+        return
+
+    PixivBookmarkJSONHandler.process_bookmark_json(sys.modules[__name__],
+                                                   __config__,
+                                                   json_files,
+                                                   bookmark_tags=bookmark_tags,
+                                                   include_novels=include_novels)
+
+
 def menu_ugoira_reencode(opisvalid, args, options):
     __log__.info('Re-encode Ugoira (u)')
     msg = Fore.YELLOW + Style.NORMAL + 'WARNING: THIS ACTION CANNOT BE UNDO !' + Style.RESET_ALL
@@ -1372,7 +1434,7 @@ def set_console_title(title=''):
 def setup_option_parser():
 
     global __valid_options
-    __valid_options = ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', 'm1', 'm2', 'm3', 'm4',
+    __valid_options = ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', 'm1', 'm2', 'm3', 'm4',
                        'f1', 'f2', 'f3', 'f4', 'f5', 'f7',
                        's1', 's2',
                        'l', 'd', 'e', 'm', 'b', 'p', 'c')
@@ -1393,6 +1455,14 @@ def setup_option_parser():
 10 - Download by Tag and Member Id                  \n
 11 - Download images from Member Bookmark           \n
 12 - Download images by Group Id                    \n
+13 - Download by Manga Series Id                     \n
+14 - Download by Novel Id                            \n
+15 - Download by Novel Series Id                     \n
+16 - Download by Rank                                \n
+17 - Download by Rank R-18                           \n
+18 - Download by New Illusts                         \n
+19 - Download by Unlisted image_id                   \n
+20 - Download from PixivBatchDownloader bookmark JSON \n
 m1 - Metadata by member_id                          \n
 m2 - Metadata by image_id                           \n
 m3 - Metadata by manga series id                    \n
@@ -1431,6 +1501,10 @@ d  - Manage database''')
                       dest='batch_file',
                       default=None,
                       help='Json file for batch job (b).')
+    parser.add_option('--image_proxy', '--imageproxy',
+                      dest='image_proxy',
+                      default=None,
+                      help='Reverse proxy for i.pximg.net image downloads, e.g. https://i.pixiv.re. Overrides [Network] imageProxy in config.ini.')
     parser.add_option('--sp', '--start_page',
                       dest='start_page',
                       default=None,
@@ -1541,6 +1615,22 @@ Used in option e, m, p''')
  y - include sketch database.                       \n
  n - don't include sketch database.                 \n
  o - only export sketch database.''')
+    parser.add_option('--jf', '--json_file',
+                      dest='json_file',
+                      default=None,
+                      help='''PixivBatchDownloader bookmark JSON file for option (20). \n
+A directory or wildcard (e.g. "Bookmark list*.json") is also accepted. \n
+If using relative path, it will be prefixed with [downloadlistdirectory] in config.ini.''')
+    parser.add_option('--bt', '--bookmark_tag',
+                      dest='bookmark_tag',
+                      default=None,
+                      help='''Only download works carrying one of these bookmark tags (20). \n
+Comma separated list.''')
+    parser.add_option('--sn', '--skip_novels',
+                      dest='skip_novels',
+                      default=False,
+                      action='store_true',
+                      help='Skip novels when downloading from bookmark JSON (20). Default is False.')
     parser.add_option('--tmf', '--tag_metadata_filter',
                       dest='tag_metadata_filter',
                       default='none',
@@ -1606,6 +1696,8 @@ def main_loop(ewd, op_is_valid, selection, np_is_valid_local, args, options):
                 menu_download_new_illusts(op_is_valid, args, options)
             elif selection == '19':
                 menu_download_by_unlisted_image_id(op_is_valid, args, options)
+            elif selection == '20':
+                menu_download_from_bookmark_json(op_is_valid, args, options)
             elif selection == 'm1':
                 menu_metadata_by_member_id(op_is_valid, args, options)
             elif selection == 'm2':
@@ -1793,6 +1885,11 @@ def main():
         __log__ = PixivHelper.get_logger(reload=True)
     except BaseException:
         PixivHelper.print_and_log("error", f'Failed to read configuration from {configfile}.')
+
+    if options.image_proxy is not None:
+        __config__.imageProxy = options.image_proxy
+    if __config__.imageProxy:
+        PixivHelper.print_and_log("info", f"Using image proxy for i.pximg.net: {__config__.imageProxy}")
 
     __log__.info('###############################################################')
     if len(sys.argv) == 0:

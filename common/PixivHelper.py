@@ -783,6 +783,42 @@ def print_delay(retry_wait):
     print_and_log(None, "")
 
 
+def apply_image_proxy(url, config=None, proxy_url=None):
+    """Rewrite an i.pximg.net URL to use an image proxy.
+
+    PixivFE-compatible proxies such as https://i.pixiv.re reverse proxy
+    i.pximg.net and add the Referer header required by pixiv.  Only the host
+    (and an optional path prefix, e.g. https://example.com/proxy/i.pximg.net)
+    is replaced; the image path and query string are preserved.  Other hosts
+    (www.pixiv.net, s.pximg.net, pixiv.pximg.net, ...) are left untouched,
+    because public image proxies only mirror i.pximg.net.
+
+    Returns the original URL if no proxy is configured or the URL is invalid.
+    """
+    if proxy_url is None:
+        proxy_url = getattr(config, "imageProxy", "") if config is not None else ""
+    proxy_url = (proxy_url or "").strip()
+    if not url or not proxy_url:
+        return url
+
+    if "://" not in proxy_url:
+        proxy_url = "https://" + proxy_url
+
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        proxy = urllib.parse.urlsplit(proxy_url)
+    except ValueError:
+        return url
+
+    if not proxy.scheme or not proxy.netloc:
+        return url
+    if (parsed.hostname or "").lower() != "i.pximg.net":
+        return url
+
+    path = proxy.path.rstrip("/") + parsed.path
+    return urllib.parse.urlunsplit((proxy.scheme, proxy.netloc, path, parsed.query, parsed.fragment))
+
+
 def create_custom_request(url, config, referer='https://www.pixiv.net', head=False):
     if config.useProxy:
         proxy = urllib.request.ProxyHandler(config.proxy)
