@@ -162,7 +162,15 @@ python PixivUtil2.py -s 20 --jf bookmarks.json --image_proxy https://i.pixiv.re 
 ```
 
 PixivUtil2 then reads public work metadata from `www.pixiv.net` anonymously and
-downloads the images through the configured image proxy.
+downloads the images through the configured image proxy. Direct work IDs work
+too:
+
+```sh
+python PixivUtil2.py -s 2 152749857 --no-login --image_proxy https://pximg.perennialte.ch -x
+```
+
+In anonymous mode the artist name/avatar are taken from the artwork AJAX payload,
+so the legacy `rpc/get_work.php` endpoint is not required.
 
 Limitations of anonymous mode:
 

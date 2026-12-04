@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 
 import common.datetime_z as datetime_z
 import common.PixivHelper as PixivHelper
-from model.PixivArtist import PixivArtist
+from model.PixivArtist import PixivArtist, get_original_avatar_url
 from common.PixivException import PixivException
 
 
@@ -119,11 +119,16 @@ class PixivImage (object):
             if parent is None:
                 from common.PixivBrowserFactory import getBrowser
                 br = getBrowser()
-                artist, _ = br.getMemberPage(member_id=int(payload["userId"]))
-                self.artist = artist
-                assert (int(self.artist.artistId) == int(payload["userId"]))
-                self.artist.artistName = payload["userName"]
-                self.artist.artistToken = payload["userAccount"]
+                if getattr(getattr(br, "_config", None), "noLogin", False):
+                    # Anonymous mode: rpc/get_work.php does not return JSON, and
+                    # the artwork payload already contains the artist details.
+                    self.artist = self._create_artist_from_payload(payload, self.imageId)
+                else:
+                    artist, _ = br.getMemberPage(member_id=int(payload["userId"]))
+                    self.artist = artist
+                    assert (int(self.artist.artistId) == int(payload["userId"]))
+                    self.artist.artistName = payload["userName"]
+                    self.artist.artistToken = payload["userAccount"]
 
             if fromBookmark and self.originalArtist is None:
                 assert (self.artist is not None)
@@ -135,6 +140,22 @@ class PixivImage (object):
 
             # parse image
             self.ParseInfo(payload, writeRawJSON)
+
+    @staticmethod
+    def _create_artist_from_payload(payload, image_id):
+        """Build the artist model from the artwork AJAX payload.
+
+        Used when no parent artist is supplied (for example option 2 or the
+        bookmark JSON import) and in anonymous mode, where the legacy
+        rpc/get_work.php endpoint is unavailable.
+        """
+        artist = PixivArtist(mid=int(payload["userId"]))
+        artist.artistName = payload.get("userName") or ""
+        artist.artistToken = payload.get("userAccount") or ""
+        user_image = payload.get("userImage")
+        artist.artistAvatar = get_original_avatar_url(user_image) if user_image else "no_profile"
+        artist.reference_image_id = int(image_id)
+        return artist
 
     def ParseInfo(self, page, writeRawJSON):
         assert (int(page["illustId"]) == int(self.imageId))

@@ -739,7 +739,11 @@ class PixivBrowser(mechanize.Browser):
                 res.close()
 
             if parent is None:
-                if from_bookmark:
+                if getattr(self._config, "noLogin", False):
+                    # Anonymous mode: artist information was parsed from the
+                    # artwork AJAX payload; skip the legacy webrpc endpoint.
+                    PixivHelper.get_logger().debug("Anonymous mode: skipping member info for %s", image_id)
+                elif from_bookmark:
                     image.originalArtist.reference_image_id = image_id
                     self.getMemberInfoWhitecube(image.originalArtist.artistId, image.originalArtist)
                 else:
@@ -778,8 +782,19 @@ class PixivBrowser(mechanize.Browser):
                     res = self.open_with_retry(request)
                     infoStr = res.read()
                     res.close()
-                    info = json.loads(infoStr)
-                    self._put_to_cache(url, info)
+                    try:
+                        info = json.loads(infoStr)
+                    except ValueError:
+                        # The legacy endpoint can return an HTML error page
+                        # (especially without a login).  Fall back to the
+                        # public ajax/user endpoint below.
+                        PixivHelper.print_and_log(
+                            'warn',
+                            f'Member info endpoint did not return JSON for {member_id}; '
+                            'falling back to the public AJAX endpoint.')
+                        info = None
+                    if info is not None:
+                        self._put_to_cache(url, info)
             else:
                 PixivHelper.print_and_log('info', f'Using OAuth to retrieve member info for: {member_id}')
                 if not self._username or not self._password:
@@ -802,7 +817,8 @@ class PixivBrowser(mechanize.Browser):
                     self._put_to_cache(url, info)
                     PixivHelper.get_logger().debug("reply: %s", response.text)
 
-            artist.ParseInfo(info, False, bookmark=bookmark)
+            if info is not None:
+                artist.ParseInfo(info, False, bookmark=bookmark)
 
             # will throw HTTPError if user is suspended/not logged in.
             url_ajax = f'https://www.pixiv.net/ajax/user/{member_id}'
@@ -811,10 +827,18 @@ class PixivBrowser(mechanize.Browser):
                 res = self.open_with_retry(url_ajax)
                 info_ajax_str = res.read()
                 res.close()
-                info_ajax = json.loads(info_ajax_str)
+                try:
+                    info_ajax = json.loads(info_ajax_str)
+                except ValueError:
+                    PixivHelper.print_and_log(
+                        'warn',
+                        f'Member AJAX endpoint did not return JSON for {member_id}; '
+                        'keeping the artist information from the artwork.')
+                    info_ajax = {}
                 self._put_to_cache(url_ajax, info_ajax)
             # 2nd pass to get the background
-            artist.ParseBackground(info_ajax)
+            if isinstance(info_ajax, dict):
+                artist.ParseBackground(info_ajax)
 
             return artist
         except HTTPError as error:
