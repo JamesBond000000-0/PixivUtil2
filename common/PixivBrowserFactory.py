@@ -690,14 +690,19 @@ class PixivBrowser(mechanize.Browser):
         image = None
         response = None
         PixivHelper.get_logger().debug("Getting image page: %s", image_id)
-        if not is_unlisted:
-            # https://www.pixiv.net/en/artworks/76656661
-            url = f"https://www.pixiv.net{self._locale}/artworks/{image_id}"
+        if not getattr(self._config, "noLogin", False):
+            if not is_unlisted:
+                # https://www.pixiv.net/en/artworks/76656661
+                url = f"https://www.pixiv.net{self._locale}/artworks/{image_id}"
+            else:
+                # https://www.pixiv.net/artworks/unlisted/SbliQHtJS5MMu3elqDFZ
+                url = f"https://www.pixiv.net{self._locale}/artworks/unlisted/{image_id}"
+            response = self.getPixivPage(url, enable_cache=False)
+            self.handleDebugMediumPage(response, image_id)
         else:
-            # https://www.pixiv.net/artworks/unlisted/SbliQHtJS5MMu3elqDFZ
-            url = f"https://www.pixiv.net{self._locale}/artworks/unlisted/{image_id}"
-        response = self.getPixivPage(url, enable_cache=False)
-        self.handleDebugMediumPage(response, image_id)
+            # The artwork HTML is only used for debug dumps; anonymous mode goes
+            # straight to the AJAX endpoint to avoid an unnecessary page request.
+            PixivHelper.get_logger().debug("Anonymous mode: skipping artwork page for %s", image_id)
 
         # Issue #355 new ui handler
         image = None

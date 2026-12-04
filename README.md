@@ -128,6 +128,43 @@ to the proxy; pixiv API requests and other hosts (`www.pixiv.net`,
 A list of public proxies tested with PixivFE is available at
 https://pixivfe-docs.pages.dev/public-image-proxies/
 
+# Anonymous mode (no pixiv account)
+
+Public works can be downloaded without a pixiv account. This is useful when the
+work list already exists locally (for example a PixivBatchDownloader bookmark
+export) and images are fetched through an image proxy.
+
+```ini
+[Authentication]
+noLogin = True
+
+[Network]
+imageProxy = https://i.pixiv.re
+```
+
+```sh
+python PixivUtil2.py -s 20 --jf "Bookmark list-total 1200-from ....json" -x
+# or without editing config.ini
+python PixivUtil2.py -s 20 --jf bookmarks.json --image_proxy https://i.pixiv.re --no-login -x
+```
+
+PixivUtil2 then reads public work metadata from `www.pixiv.net` anonymously and
+downloads the images through the configured image proxy.
+
+Limitations of anonymous mode:
+
+- Only public works are available. R-18/R-18G works, followed artists, "new
+  from following", online bookmark exports and FANBOX require a pixiv cookie;
+  menus `5`, `6`, `8`, `17`, `18`, `e`, `m` and `p` are blocked with a warning.
+  A bookmark JSON export can contain private-bookmark entries; those works are
+  still downloaded when the work itself is publicly viewable.
+- If a cookie is present it is still tried first. When it is expired or invalid,
+  anonymous mode continues without it.
+- `www.pixiv.net` must be reachable without a login. The image proxy only covers
+  `i.pximg.net`; it does not proxy API/metadata requests. Some networks receive
+  HTTP 403 (Cloudflare) for anonymous requests, in which case a cookie is
+  required.
+
 # WARNING
 Overusage can lead to Pixiv blocking your IP for a few hours.
 
@@ -390,6 +427,10 @@ Please refer run with `--help` for latest information.
                         Reverse proxy for i.pximg.net image downloads.
                         Example: --image_proxy https://i.pixiv.re
                         Overrides [Network] imageProxy in config.ini.
+  --no_login, --no-login, --anonymous
+                        Continue without a pixiv login (anonymous mode).
+                        Public works only; account-specific features are
+                        unavailable. Overrides [Authentication] noLogin.
   -c [PATH], --config [PATH] provide different config.ini
 ```
 
@@ -422,6 +463,11 @@ Please refer run with `--help` for latest information.
 - cookie
 
   Your cookies for pixiv login, will be automatically updated in the login. See https://github.com/Nandaka/PixivUtil2/issues/814#issuecomment-711182644 for details.
+- noLogin
+
+  Set to `True` to continue without a pixiv login (anonymous mode). Only public
+  works are available; R-18/R-18G, followed artists, online bookmark exports and
+  FANBOX still require a cookie. See the "Anonymous mode" section above.
 - cookieFanbox
 
   Cookie for fanbox.cc, normally no need to fill in.
