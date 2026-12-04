@@ -14,6 +14,9 @@
 - Download by image_id
 - Download by tags
 - Download from list (list.txt)
+- Download from PixivBatchDownloader's exported bookmark JSON
+  (illusts and novels, including private bookmarks)
+  https://github.com/xuejianxianzun/PixivBatchDownloader
 - Download from bookmarked artists (/bookmark.php?type=user)
   including private/hidden bookmarks.
 - Download from bookmarked images (/bookmark.php)
@@ -65,6 +68,65 @@ $ docker run -it --rm \
   pixivutil2 \
   /bin/bash -c "python PixivUtil2.py"
 ```
+
+# PixivBatchDownloader bookmark JSON
+
+PixivBatchDownloader (browser extension) can export your bookmark list as JSON.
+PixivUtil2 can download every work in that export, so bookmarks can be archived
+without using the browser extension's download engine.
+
+1. Open your bookmark page on pixiv and use PixivBatchDownloader's
+   "Export bookmark list" action.
+2. Keep the resulting `Bookmark list-total ... .json` file(s).
+3. Run PixivUtil2 and choose menu `20`, or use the command line:
+
+```sh
+# single file
+python PixivUtil2.py -s 20 --jf "Bookmark list-total 1200-from ... .json" -x
+
+# a whole folder (large exports are split into several files)
+python PixivUtil2.py -s 20 --jf "C:\Users\me\Downloads" -x
+
+# only works carrying one of these bookmark tags, and skip novels
+python PixivUtil2.py -s 20 --jf bookmarks.json --bt "wallpaper,favorite" --sn -x
+
+# multiple files can also be passed as positional arguments
+python PixivUtil2.py -s 20 "part1.json" "part2.json" -x
+```
+
+Notes:
+- `type: "illusts"` entries are downloaded by image id, `type: "novels"`
+  entries are downloaded as novels (`--skip_novels` / `--sn` skips them).
+- Works which were deleted or made private at export time are reported and
+  skipped; the remaining works are still downloaded.
+- `--bookmark_tag` / `--bt` filters on the bookmark tags stored in the export,
+  not on the artwork's own tags.
+- JSON files that cannot be parsed are reported and skipped, so pointing at a
+  folder that contains other JSON files is safe.
+
+# Image proxy (i.pximg.net)
+
+If `i.pximg.net` is blocked in your network or keeps returning 403, you can
+route image downloads through a reverse proxy such as
+[https://i.pixiv.re](https://i.pixiv.re). These proxies are also used by
+[PixivFE](https://gitlab.com/pixivfe/PixivFE).
+
+```sh
+# one-off
+python PixivUtil2.py -s 2 123456789 --image_proxy https://i.pixiv.re -x
+
+# or in config.ini
+[Network]
+imageProxy = https://i.pixiv.re
+```
+
+Only URLs on `i.pximg.net` (artworks, ugoira archives, avatars) are rewritten
+to the proxy; pixiv API requests and other hosts (`www.pixiv.net`,
+`s.pximg.net`, `pixiv.pximg.net`, ...) are requested directly. Leave
+`imageProxy` empty to download from pixiv directly.
+
+A list of public proxies tested with PixivFE is available at
+https://pixivfe-docs.pages.dev/public-image-proxies/
 
 # WARNING
 Overusage can lead to Pixiv blocking your IP for a few hours.
@@ -296,6 +358,9 @@ Please refer run with `--help` for latest information.
                             (optional: End page, path to list)
                         f7 - Download latest posts from supported artists (FANBOX)
                             (optional: number of pages greater than 0, default: 1)
+                        20 - Download from PixivBatchDownloader bookmark JSON
+                            (required: --jf=JSON_FILE or -f LIST_FILE;
+                             optional: --bt=BOOKMARK_TAG, --sn)
                         b - Batch Download from batch_job.json (experimental)
                             (optional: --bf=BATCH_FILE)
                         l - Export local database image_id/post_id
@@ -312,6 +377,19 @@ Please refer run with `--help` for latest information.
                         downloaded_on_%date%.txt
   -n NUMBEROFPAGES, --numberofpages=NUMBEROFPAGES
                         temporarily overwrites numberOfPage set in config.ini
+  --jf=JSON_FILE, --json_file=JSON_FILE
+                        PixivBatchDownloader bookmark JSON file for option (20).
+                        A directory or wildcard (e.g. "Bookmark list*.json")
+                        is also accepted. If using relative path, it will be
+                        prefixed with [downloadlistdirectory] in config.ini.
+  --bt=BOOKMARK_TAG, --bookmark_tag=BOOKMARK_TAG
+                        Only download works carrying one of these bookmark
+                        tags (20). Comma separated list.
+  --sn, --skip_novels   Skip novels when downloading from bookmark JSON (20).
+  --image_proxy=IMAGE_PROXY, --imageproxy=IMAGE_PROXY
+                        Reverse proxy for i.pximg.net image downloads.
+                        Example: --image_proxy https://i.pixiv.re
+                        Overrides [Network] imageProxy in config.ini.
   -c [PATH], --config [PATH] provide different config.ini
 ```
 
@@ -486,6 +564,13 @@ Please refer run with `--help` for latest information.
 - enableSSLVerification
 
   Enable SSL verication, only set to `False` if you always encounter SSL Error (this disable the security)
+- imageProxy
+
+  Optional reverse proxy for `i.pximg.net`, for example `https://i.pixiv.re`.
+  Only image URLs on `i.pximg.net` are rewritten; pixiv API requests and other
+  hosts (`www.pixiv.net`, `s.pximg.net`, `pixiv.pximg.net`, ...) are requested
+  directly. Leave empty to download from pixiv directly.
+  See https://pixivfe-docs.pages.dev/public-image-proxies/ for public proxies.
 
 ## [Debug]
 - logLevel

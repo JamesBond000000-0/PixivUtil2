@@ -1,0 +1,50 @@
+[
+  {
+    "id": "120023781",
+    "type": "illusts",
+    "title": "夕暮れの街",
+    "aiType": 0,
+    "AIWork": "No",
+    "xRestrict": "All ages",
+    "createDate": "2024-05-01T12:00:00+09:00",
+    "userId": "12345",
+    "userName": "example artist",
+    "tags": ["original", "landscape"],
+    "bookmarkTags": ["favorite", "wallpaper"],
+    "bookmarkId": "999001",
+    "bookmarkRestrict": "public",
+    "restrict": false
+  },
+  {
+    "id": "18888",
+    "type": "illusts",
+    "title": "private bookmark",
+    "aiType": 0,
+    "AIWork": "No",
+    "xRestrict": "All ages",
+    "createDate": "2023-11-02T08:30:00+09:00",
+    "userId": "67890",
+    "userName": "another artist",
+    "tags": ["fanart"],
+    "bookmarkTags": [],
+    "bookmarkId": "999002",
+    "bookmarkRestrict": "private",
+    "restrict": true
+  },
+  {
+    "id": "54321",
+    "type": "novels",
+    "title": "a bookmarked novel",
+    "aiType": 0,
+    "AIWork": "No",
+    "xRestrict": "All ages",
+    "createDate": "2024-01-15T21:00:00+09:00",
+    "userId": "24680",
+    "userName": "novelist",
+    "tags": ["novel"],
+    "bookmarkTags": ["to-read"],
+    "bookmarkId": "999003",
+    "bookmarkRestrict": "public",
+    "restrict": false
+  }
+]

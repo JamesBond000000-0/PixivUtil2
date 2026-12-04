@@ -73,6 +73,7 @@ class PixivUtilGUI:
             ("7", "Download from Tags List"),
             ("8", "Download New Illustrations"),
             ("9", "Download by Title/Caption"),
+            ("20", "PixivBatchDownloader Bookmark JSON"),
             ("f1", "FANBOX: Supported Artists"),
             ("f2", "FANBOX: By Creator ID"),
             ("f4", "FANBOX: Followed Artists"),
@@ -229,6 +230,12 @@ class PixivUtilGUI:
         self.timeout = ttk.Entry(network_frame, width=10)
         self.timeout.grid(row=2, column=1, sticky='w', pady=5, padx=5)
         
+        ttk.Label(network_frame, text="Image Proxy (i.pximg.net):").grid(row=3, column=0, sticky='w', pady=5)
+        self.image_proxy = ttk.Entry(network_frame, width=40)
+        self.image_proxy.grid(row=3, column=1, sticky='ew', pady=5, padx=5)
+        ttk.Label(network_frame, text="e.g. https://i.pixiv.re",
+                  foreground='gray').grid(row=4, column=1, sticky='w', padx=5)
+
         # Save button
         ttk.Button(scrollable_frame, text="Save Settings", 
                   command=self.save_config).pack(pady=10)
@@ -281,7 +288,7 @@ class PixivUtilGUI:
     def browse_file(self):
         filename = filedialog.askopenfilename(
             title="Select File",
-            filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+            filetypes=[("Bookmark JSON", "*.json"), ("Text files", "*.txt"), ("All files", "*.*")]
         )
         if filename:
             self.input_entry.delete(0, tk.END)
@@ -333,6 +340,7 @@ class PixivUtilGUI:
                 self.use_proxy.set(config['Network'].getboolean('useproxy', False))
                 self.proxy_addr.insert(0, config['Network'].get('proxyaddress', ''))
                 self.timeout.insert(0, config['Network'].get('timeout', '60'))
+                self.image_proxy.insert(0, config['Network'].get('imageproxy', ''))
                 
         except Exception as e:
             self.log_output(f"Error loading config: {str(e)}")
@@ -377,6 +385,7 @@ class PixivUtilGUI:
         config['Network']['useproxy'] = str(self.use_proxy.get())
         config['Network']['proxyaddress'] = self.proxy_addr.get()
         config['Network']['timeout'] = self.timeout.get()
+        config['Network']['imageproxy'] = self.image_proxy.get()
         
         with open(self.config_path, 'w', encoding='utf-8') as f:
             config.write(f)
@@ -403,7 +412,7 @@ class PixivUtilGUI:
         cmd = [sys.executable, str(self.pixivutil_path), '-s', mode]
         
         if input_val:
-            if mode == '4' or mode == '7':  # List file modes
+            if mode in ('4', '7', '20'):  # List file / bookmark JSON modes
                 cmd.extend(['-f', input_val])
             else:
                 # Split multiple IDs by space

@@ -67,6 +67,7 @@ class PixivConfig():
         ConfigItem("Network", "notifyBetaVersion", True),
         ConfigItem("Network", "openNewVersion", True),
         ConfigItem("Network", "enableSSLVerification", True),
+        ConfigItem("Network", "imageProxy", ""),
 
         ConfigItem("Debug", "logLevel", "DEBUG",
                    followup=str.upper,
