@@ -237,7 +237,7 @@ class PixivUtilGUI:
         ttk.Label(network_frame, text="Image Proxy (i.pximg.net):").grid(row=3, column=0, sticky='w', pady=5)
         self.image_proxy = ttk.Entry(network_frame, width=40)
         self.image_proxy.grid(row=3, column=1, sticky='ew', pady=5, padx=5)
-        ttk.Label(network_frame, text="e.g. https://i.pixiv.re",
+        ttk.Label(network_frame, text="e.g. https://i.pixiv.re (comma-separated fallbacks allowed)",
                   foreground='gray').grid(row=4, column=1, sticky='w', padx=5)
 
         # Save button
