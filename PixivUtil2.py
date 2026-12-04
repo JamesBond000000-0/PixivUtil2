@@ -622,6 +622,8 @@ def menu_download_from_list(opisvalid, args, options):
 
 def menu_download_from_online_user_bookmark(opisvalid, args, options):
     __log__.info('User Bookmarked Artist mode (5).')
+    if not require_login("Download from user bookmark (5)"):
+        return
     start_page = 1
     end_page = 0
     hide = 'n'
@@ -659,6 +661,8 @@ def menu_download_from_online_user_bookmark(opisvalid, args, options):
 
 def menu_download_from_online_image_bookmark(opisvalid, args, options):
     __log__.info("User's Image Bookmark mode (6).")
+    if not require_login("Download from user's image bookmark (6)"):
+        return
     start_page = 1
     end_page = 0
     hide = 'n'
@@ -754,6 +758,8 @@ def menu_download_from_tags_list(opisvalid, args, options):
 
 def menu_download_new_illust_from_bookmark(opisvalid, args, options):
     __log__.info('New Illust from Bookmark mode (8).')
+    if not require_login("Download new illust from bookmark (8)"):
+        return
     bookmark_count = None
 
     if opisvalid:
@@ -994,6 +1000,8 @@ def menu_export_database_images(opisvalid, args, options):
 
 def menu_export_online_bookmark(opisvalid, args, options):
     __log__.info('Export Followed Artists mode (e).')
+    if not require_login("Export online bookmark (e)"):
+        return
     hide = "y"  # y|n|o
     filename = "export.txt"
 
@@ -1018,6 +1026,8 @@ def menu_export_online_bookmark(opisvalid, args, options):
 
 def menu_export_online_user_bookmark(opisvalid, args, options):
     __log__.info('Export Other\'s Followed Artist mode (m).')
+    if not require_login("Export online user bookmark (m)"):
+        return
     member_id = ''
     filename = "export-user.txt"
 
@@ -1043,6 +1053,8 @@ def menu_export_online_user_bookmark(opisvalid, args, options):
 
 def menu_export_from_online_image_bookmark(opisvalid, args, options):
     __log__.info("Export User's Image Bookmark mode (p).")
+    if not require_login("Export online image bookmark (p)"):
+        return
     start_page = 1
     end_page = 0
     hide = 'n'
@@ -1385,12 +1397,16 @@ def menu_download_by_rank(op_is_valid, args, options, valid_modes=None):
 
 def menu_download_by_rank_r18(op_is_valid, args, options):
     __log__.info('Download R-18 Ranking by Post ID mode (16).')
+    if not require_login("Download R-18 ranking (17)"):
+        return
     valid_modes = ["daily_r18", "weekly_r18", "male_r18", "female_r18"]
     menu_download_by_rank(op_is_valid, args, options, valid_modes)
 
 
 def menu_download_new_illusts(op_is_valid, args, options):
     __log__.info('Download New Illust mode (17).')
+    if not require_login("Download new illusts from following (18)"):
+        return
     valid_modes = ["illust", "manga"]
     type_mode = "illusts"
     max_page = 0
@@ -1505,6 +1521,11 @@ d  - Manage database''')
                       dest='image_proxy',
                       default=None,
                       help='Reverse proxy for i.pximg.net image downloads, e.g. https://i.pixiv.re. Overrides [Network] imageProxy in config.ini.')
+    parser.add_option('--no_login', '--no-login', '--anonymous',
+                      dest='no_login',
+                      default=False,
+                      action='store_true',
+                      help='Continue without a pixiv login (anonymous mode). Public works only; account-specific features are unavailable.')
     parser.add_option('--sp', '--start_page',
                       dest='start_page',
                       default=None,
@@ -1784,6 +1805,7 @@ def main_loop(ewd, op_is_valid, selection, np_is_valid_local, args, options):
 def doLogin(password, username):
     global __br__
     result = False
+    anonymous = bool(getattr(__config__, "noLogin", False))
     # store username/password for oAuth in case not stored in config.ini
     if username is not None and len(username) > 0:
         __br__._username = username
@@ -1793,15 +1815,46 @@ def doLogin(password, username):
     try:
         if len(__config__.cookie) > 0:
             result = __br__.loginUsingCookie()
+            if result:
+                return True
+            if anonymous:
+                PixivHelper.print_and_log('warn', 'Cookie login failed; continuing in anonymous mode.')
+                __br__.clearCookie()
+                __br__._myId = 0
+                return True
+        elif anonymous:
+            PixivHelper.print_and_log('info', 'No cookie configured; continuing in anonymous mode.')
+            return True
 
         # if not result:
         #     result = __br__.login(username, password)
 
     except BaseException:
+        if anonymous:
+            PixivHelper.print_and_log('warn', f'Login failed ({sys.exc_info()}); continuing in anonymous mode.')
+            try:
+                __br__.clearCookie()
+                __br__._myId = 0
+            except BaseException:
+                pass
+            return True
         PixivHelper.print_and_log('error', f'Error at doLogin(): {sys.exc_info()}')
         PixivHelper.print_and_log('error', f'{traceback.format_exc()}')
-        raise PixivException("Cannot Login!", PixivException.CANNOT_LOGIN)
+        raise PixivException("Cannot Login!", errorCode=PixivException.CANNOT_LOGIN)
     return result
+
+
+def is_anonymous_mode():
+    """True when running without an available pixiv account."""
+    return bool(getattr(__config__, "noLogin", False)) and getattr(__br__, "_myId", 0) == 0
+
+
+def require_login(feature_name):
+    """Block account-specific features when no pixiv account is available."""
+    if not is_anonymous_mode():
+        return True
+    PixivHelper.print_and_log('warn', f'{feature_name} requires a pixiv login and is unavailable in anonymous mode.')
+    return False
 
 
 def menu_import_list():
@@ -1890,6 +1943,12 @@ def main():
         __config__.imageProxy = options.image_proxy
     if __config__.imageProxy:
         PixivHelper.print_and_log("info", f"Using image proxy for i.pximg.net: {__config__.imageProxy}")
+    if options.no_login:
+        __config__.noLogin = True
+    if __config__.noLogin:
+        PixivHelper.print_and_log("info",
+                                  "Anonymous mode enabled (noLogin). A pixiv account is not required for public works; "
+                                  "R-18/R-18G, follow lists and FANBOX still require a cookie.")
 
     __log__.info('###############################################################')
     if len(sys.argv) == 0:
@@ -1992,14 +2051,18 @@ def main():
         if __config__.useLocalTimezone:
             PixivHelper.print_and_log("info", f"Using local timezone: {PixivHelper.LocalUTCOffsetTimezone()}")
 
-        print(f"{Fore.RED}{Style.BRIGHT}Username login is broken, use Cookies to log in.{Style.RESET_ALL}")
-        print(f"{Fore.YELLOW}{Style.BRIGHT}See Q3. at {Fore.CYAN}{Style.BRIGHT}https://github.com/Nandaka/PixivUtil2?tab=readme-ov-file#a-usage{Style.RESET_ALL}")
-
         username = __config__.username
         password = __config__.password
-        if not username or not password:
-            print(f"{Fore.RED}{Style.BRIGHT}No username and/or password found in config.ini{Style.RESET_ALL}")
-            print(f"{Fore.YELLOW}{Style.BRIGHT}See {Fore.CYAN}{Style.BRIGHT}https://github.com/Nandaka/PixivUtil2?tab=readme-ov-file#authentication{Style.RESET_ALL}")
+        if __config__.noLogin:
+            print(f"{Fore.CYAN}{Style.BRIGHT}Anonymous mode enabled: a pixiv login is optional.{Style.RESET_ALL}")
+            print(f"{Fore.YELLOW}Public works only; R-18/R-18G, follow lists and FANBOX require a cookie.{Style.RESET_ALL}")
+        else:
+            print(f"{Fore.RED}{Style.BRIGHT}Username login is broken, use Cookies to log in.{Style.RESET_ALL}")
+            print(f"{Fore.YELLOW}{Style.BRIGHT}See Q3. at {Fore.CYAN}{Style.BRIGHT}https://github.com/Nandaka/PixivUtil2?tab=readme-ov-file#a-usage{Style.RESET_ALL}")
+
+            if not username or not password:
+                print(f"{Fore.RED}{Style.BRIGHT}No username and/or password found in config.ini{Style.RESET_ALL}")
+                print(f"{Fore.YELLOW}{Style.BRIGHT}See {Fore.CYAN}{Style.BRIGHT}https://github.com/Nandaka/PixivUtil2?tab=readme-ov-file#authentication{Style.RESET_ALL}")
 
         if np_is_valid and options.number_of_pages != 0:  # Yavos: overwrite config-data
             PixivHelper.print_and_log("info", f'Limit up to: {options.number_of_pages} page(s). (set via commandline)')

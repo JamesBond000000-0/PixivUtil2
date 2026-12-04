@@ -173,6 +173,10 @@ class PixivUtilGUI:
         ttk.Label(auth_frame, text="Cookie (PHPSESSID):").grid(row=2, column=0, sticky='w', pady=5)
         self.cookie_entry = ttk.Entry(auth_frame, width=40)
         self.cookie_entry.grid(row=2, column=1, sticky='ew', pady=5, padx=5)
+
+        self.no_login = tk.BooleanVar()
+        ttk.Checkbutton(auth_frame, text="Anonymous mode (no login; public works only)",
+                        variable=self.no_login).grid(row=3, column=0, columnspan=2, sticky='w', pady=5)
         
         # Download Settings
         dl_frame = ttk.LabelFrame(scrollable_frame, text="Download Settings", padding=10)
@@ -314,6 +318,7 @@ class PixivUtilGUI:
                 self.username_entry.insert(0, config['Authentication'].get('username', ''))
                 self.password_entry.insert(0, config['Authentication'].get('password', ''))
                 self.cookie_entry.insert(0, config['Authentication'].get('cookie', ''))
+                self.no_login.set(config['Authentication'].getboolean('nologin', False))
             
             # Settings
             if 'Settings' in config:
@@ -360,6 +365,7 @@ class PixivUtilGUI:
         config['Authentication']['username'] = self.username_entry.get()
         config['Authentication']['password'] = self.password_entry.get()
         config['Authentication']['cookie'] = self.cookie_entry.get()
+        config['Authentication']['noLogin'] = str(self.no_login.get())
         
         if 'Settings' not in config:
             config['Settings'] = {}
