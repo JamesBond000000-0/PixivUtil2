@@ -133,3 +133,21 @@ class TestLoginGuards(AnonymousModeTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestAnonymousImageInfo(AnonymousModeTestCase):
+    def test_artist_is_built_from_artwork_payload_without_member_request(self):
+        with open('test_data/test-image-info-32039274.json', encoding='utf-8') as f:
+            page = f.read()
+
+        browser = mock.Mock()
+        browser._config.noLogin = True
+        with mock.patch('common.PixivBrowserFactory.getBrowser', return_value=browser):
+            from model.PixivImage import PixivImage
+            image = PixivImage(32039274, page)
+
+        self.assertEqual(341433, image.artist.artistId)
+        self.assertEqual('Nardack', image.artist.artistName)
+        self.assertEqual('nardack', image.artist.artistToken)
+        self.assertEqual(32039274, image.artist.reference_image_id)
+        browser.getMemberPage.assert_not_called()
